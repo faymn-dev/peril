@@ -1,0 +1,5 @@
+include_dir = ["cmd", "internal"]
+
+[build]
+  cmd = "go build -o ./tmp/main ./cmd/server/main.go"
+  bin = "./tmp/main"
