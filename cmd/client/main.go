@@ -24,14 +24,17 @@ func main() {
 	defer connection.Close()
 	log.Println("Connected.")
 
-	username, err := gamelogic.ClientWelcome()
-	if err != nil {
-		log.Fatal("Failed to get username.")
+	username := os.Getenv("PERIL_USERNAME")
+	if len(username) == 0 {
+		username, err = gamelogic.ClientWelcome()
+		if err != nil {
+			log.Fatal("Failed to get username.")
+		}
 	}
 
 	_, _, err = pubsub.DeclareAndBind(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient)
 	if err != nil {
-		log.Fatal("Failed to declare and bind queue")
+		log.Fatalf("Failed to declare and bind queue: %v.", err)
 	}
 
 	<-ctx.Done()

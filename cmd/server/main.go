@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/faymn-dev/learn-pubsub/internal/gamelogic"
 	"github.com/faymn-dev/learn-pubsub/internal/pubsub"
 	"github.com/faymn-dev/learn-pubsub/internal/routing"
 
@@ -29,11 +30,31 @@ func main() {
 		log.Fatal("Failed to initialize AMQP channel.")
 	}
 
-	err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
-		IsPaused: true,
-	})
-	if err != nil {
-		log.Printf("Failed to publish JSON: %v", err)
+	gamelogic.PrintServerHelp()
+
+outer:
+	for {
+		input := gamelogic.GetInput()
+		switch input[0] {
+		case "pause":
+			err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
+				IsPaused: true,
+			})
+			if err != nil {
+				log.Printf("Failed to publish JSON: %v", err)
+			}
+		case "resume":
+			err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
+				IsPaused: false,
+			})
+			if err != nil {
+				log.Printf("Failed to publish JSON: %v", err)
+			}
+		case "quit":
+			break outer
+		default:
+			log.Printf("Invalid command %q.", input[0])
+		}
 	}
 
 	<-ctx.Done()

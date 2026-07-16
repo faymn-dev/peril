@@ -1,6 +1,7 @@
 services:
   rabbitmq:
     image: rabbitmq:3.13-management
+    hostname: rabbitmq
     ports:
       - 5672:5672
       - 15672:15672
@@ -22,6 +23,24 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+    tty: true
+    stdin_open: true
+    volumes:
+      - .:/app
+
+  peril_client:
+    build:
+      context: .
+      target: dev
+    command: ["go", "run", "./cmd/client"]
+    environment:
+      - AMQP_URL=amqp://guest:guest@rabbitmq:5672/
+      - PERIL_USERNAME=churchill
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    tty: true
+    stdin_open: true
     volumes:
       - .:/app
 

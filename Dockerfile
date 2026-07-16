@@ -16,8 +16,7 @@ RUN go mod download
 # Stage 2: Setup development environment
 # --------------------------------------------------------------
 FROM base AS dev
-RUN go install github.com/air-verse/air@latest
-CMD ["air"]
+CMD ["go", "run", "./cmd/server"]
 
 # --------------------------------------------------------------
 # Stage 3: Build server
