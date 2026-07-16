@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/faymn-dev/learn-pubsub/internal/pubsub"
+	"github.com/faymn-dev/learn-pubsub/internal/routing"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -13,15 +16,27 @@ import (
 func main() {
 	connection, err := amqp.Dial(os.Getenv("AMQP_URL"))
 	if err != nil {
-		panic("Failed to initialize amqp connection.")
+		log.Fatal("Failed to initialize AMQP connection.")
 	}
 	defer connection.Close()
 
-	fmt.Println("Successfully connected.")
+	log.Println("Connected.")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	channel, err := connection.Channel()
+	if err != nil {
+		log.Fatal("Failed to initialize AMQP channel.")
+	}
+
+	err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
+		IsPaused: true,
+	})
+	if err != nil {
+		log.Printf("Failed to publish JSON: %v", err)
+	}
+
 	<-ctx.Done()
-	fmt.Println("Closing connection.")
+	log.Println("Closing connection.")
 }

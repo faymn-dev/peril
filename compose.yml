@@ -4,10 +4,12 @@ services:
     ports:
       - 5672:5672
       - 15672:15672
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
     # https://stackoverflow.com/questions/69893966/how-to-check-rabbitmq-connectionhealth-check-up-or-not
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 30s
+      interval: 10s
       timeout: 10s
       retries: 5
 
@@ -22,3 +24,6 @@ services:
         condition: service_healthy
     volumes:
       - .:/app
+
+volumes:
+  rabbitmq_data:
