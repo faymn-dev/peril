@@ -51,6 +51,7 @@ outer:
 				log.Printf("Failed to publish JSON: %v", err)
 			}
 		case "quit":
+			gamelogic.PrintQuit()
 			break outer
 		default:
 			log.Printf("Invalid command %q.", input[0])

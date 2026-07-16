@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -35,6 +36,30 @@ func main() {
 	_, _, err = pubsub.DeclareAndBind(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient)
 	if err != nil {
 		log.Fatalf("Failed to declare and bind queue: %v.", err)
+	}
+
+	gameState := gamelogic.NewGameState(username)
+
+outer:
+	for {
+		input := gamelogic.GetInput()
+		switch input[0] {
+		case "spawn":
+			gameState.CommandSpawn(input)
+		case "move":
+			gameState.CommandMove(input)
+		case "status":
+			gameState.CommandStatus()
+		case "help":
+			gamelogic.PrintClientHelp()
+		case "spam":
+			fmt.Println("Spamming not allowed yet!")
+		case "quit":
+			gamelogic.PrintQuit()
+			break outer
+		default:
+			log.Printf("Invalid command %q.", input[0])
+		}
 	}
 
 	<-ctx.Done()
