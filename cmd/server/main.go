@@ -14,16 +14,15 @@ import (
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	connection, err := amqp.Dial(os.Getenv("AMQP_URL"))
 	if err != nil {
 		log.Fatal("Failed to initialize AMQP connection.")
 	}
 	defer connection.Close()
-
 	log.Println("Connected.")
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	channel, err := connection.Channel()
 	if err != nil {
