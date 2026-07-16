@@ -42,12 +42,16 @@ func main() {
 
 outer:
 	for {
-		input := gamelogic.GetInput()
-		switch input[0] {
+		words := gamelogic.GetInput()
+		if len(words) == 0 {
+			continue
+		}
+
+		switch words[0] {
 		case "spawn":
-			gameState.CommandSpawn(input)
+			gameState.CommandSpawn(words)
 		case "move":
-			gameState.CommandMove(input)
+			gameState.CommandMove(words)
 		case "status":
 			gameState.CommandStatus()
 		case "help":
@@ -58,7 +62,7 @@ outer:
 			gamelogic.PrintQuit()
 			break outer
 		default:
-			log.Printf("Invalid command %q.", input[0])
+			log.Printf("Invalid command %q.", words[0])
 		}
 	}
 

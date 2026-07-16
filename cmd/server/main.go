@@ -25,26 +25,35 @@ func main() {
 	defer connection.Close()
 	log.Println("Connected.")
 
-	channel, err := connection.Channel()
+	pauseChannel, err := connection.Channel()
 	if err != nil {
 		log.Fatal("Failed to initialize AMQP channel.")
+	}
+
+	_, _, err = pubsub.DeclareAndBind(connection, routing.ExchangePerilTopic, routing.GameLogSlug, routing.GameLogSlug+".*", pubsub.QueueDurable)
+	if err != nil {
+		log.Fatalf("Failed to declare and bind queue: %v.", err)
 	}
 
 	gamelogic.PrintServerHelp()
 
 outer:
 	for {
-		input := gamelogic.GetInput()
-		switch input[0] {
+		words := gamelogic.GetInput()
+		if len(words) == 0 {
+			continue
+		}
+
+		switch words[0] {
 		case "pause":
-			err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
+			err = pubsub.PublishJSON(pauseChannel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
 				IsPaused: true,
 			})
 			if err != nil {
 				log.Printf("Failed to publish JSON: %v", err)
 			}
 		case "resume":
-			err = pubsub.PublishJSON(channel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
+			err = pubsub.PublishJSON(pauseChannel, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{
 				IsPaused: false,
 			})
 			if err != nil {
@@ -54,7 +63,7 @@ outer:
 			gamelogic.PrintQuit()
 			break outer
 		default:
-			log.Printf("Invalid command %q.", input[0])
+			log.Printf("Invalid command %q.", words[0])
 		}
 	}
 
