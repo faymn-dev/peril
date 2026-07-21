@@ -62,6 +62,8 @@ outer:
 		case "quit":
 			gamelogic.PrintQuit()
 			break outer
+		case "help":
+			gamelogic.PrintServerHelp()
 		default:
 			log.Printf("Invalid command %q.", words[0])
 		}

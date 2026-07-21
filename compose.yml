@@ -35,7 +35,7 @@ services:
     command: ["go", "run", "./cmd/client"]
     environment:
       - AMQP_URL=amqp://guest:guest@rabbitmq:5672/
-      - PERIL_USERNAME=churchill
+      - PERIL_USERNAME=washington
     depends_on:
       rabbitmq:
         condition: service_healthy

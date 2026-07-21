@@ -33,12 +33,12 @@ func main() {
 		}
 	}
 
-	_, _, err = pubsub.DeclareAndBind(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient)
+	gameState := gamelogic.NewGameState(username)
+
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient, handlerPause(gameState))
 	if err != nil {
 		log.Fatalf("Failed to declare and bind queue: %v.", err)
 	}
-
-	gameState := gamelogic.NewGameState(username)
 
 outer:
 	for {
@@ -68,4 +68,9 @@ outer:
 
 	<-ctx.Done()
 	log.Println("Closing connection.")
+}
+
+func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) {
+	defer fmt.Print("> ")
+	return gs.HandlePause
 }
