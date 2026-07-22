@@ -44,5 +44,21 @@ services:
     volumes:
       - .:/app
 
+  peril_client_napoleon:
+    build:
+      context: .
+      target: dev
+    command: ["go", "run", "./cmd/client"]
+    environment:
+      - AMQP_URL=amqp://guest:guest@rabbitmq:5672/
+      - PERIL_USERNAME=napoleon
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    tty: true
+    stdin_open: true
+    volumes:
+      - .:/app
+
 volumes:
   rabbitmq_data:

@@ -1,6 +1,7 @@
 package pubsub
 
 import (
+	"github.com/faymn-dev/learn-pubsub/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
@@ -23,10 +24,13 @@ func DeclareAndBind(
 		return nil, amqp.Queue{}, err
 	}
 
+	table := make(amqp.Table)
+	table["x-dead-letter-exchange"] = routing.ExchangePerilFanout
+
 	durable := queueType == QueueDurable
 	autoDelete := queueType == QueueTransient
 	exclusive := queueType == QueueTransient
-	queue, err := channel.QueueDeclare(queueName, durable, autoDelete, exclusive, false, nil)
+	queue, err := channel.QueueDeclare(queueName, durable, autoDelete, exclusive, false, table)
 	if err != nil {
 		return nil, amqp.Queue{}, err
 	}
