@@ -51,7 +51,7 @@ func main() {
 		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
 	}
 
-	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, routing.WarRecognitionsPrefix+".*", pubsub.QueueDurable, handleWar())
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, routing.WarRecognitionsPrefix+".*", pubsub.QueueDurable, handleWar(gameState))
 	if err != nil {
 		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
 	}
@@ -116,9 +116,10 @@ func handleMove(gs *gamelogic.GameState, channel *amqp.Channel) func(gamelogic.A
 	}
 }
 
-func handleWar() func(gamelogic.WarOutcome) pubsub.Acktype {
-	return func(outcome gamelogic.WarOutcome) pubsub.Acktype {
+func handleWar(gs *gamelogic.GameState) func(gamelogic.RecognitionOfWar) pubsub.Acktype {
+	return func(w gamelogic.RecognitionOfWar) pubsub.Acktype {
 		defer fmt.Print("> ")
+		outcome, _, _ := gs.HandleWar(w)
 		switch outcome {
 		case gamelogic.WarOutcomeNotInvolved:
 			return pubsub.NackRequeue
