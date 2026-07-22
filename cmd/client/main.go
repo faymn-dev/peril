@@ -35,9 +35,20 @@ func main() {
 
 	gameState := gamelogic.NewGameState(username)
 
+	channel, err := connection.Channel()
+	if err != nil {
+		log.Fatal("Failed to initialize AMQP channel.")
+	}
+
 	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient, handlerPause(gameState))
 	if err != nil {
-		log.Fatalf("Failed to declare and bind queue: %v.", err)
+		log.Fatalf("Failed to declare and bind pause queue: %v.", err)
+	}
+
+	armyMovesQueueName := routing.ArmyMovesPrefix + "." + username
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, armyMovesQueueName, routing.ArmyMovesPrefix+".*", pubsub.QueueTransient, handlerMove(gameState))
+	if err != nil {
+		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
 	}
 
 outer:
@@ -51,7 +62,15 @@ outer:
 		case "spawn":
 			gameState.CommandSpawn(words)
 		case "move":
-			gameState.CommandMove(words)
+			move, err := gameState.CommandMove(words)
+			if err != nil {
+				fmt.Printf("Failed to use the move command: %v\n", err)
+			}
+
+			err = pubsub.PublishJSON(channel, routing.ExchangePerilTopic, armyMovesQueueName, move)
+			if err != nil {
+				fmt.Printf("Failed to publish move data: %v", err)
+			}
 		case "status":
 			gameState.CommandStatus()
 		case "help":
@@ -70,7 +89,16 @@ outer:
 	log.Println("Closing connection.")
 }
 
+func handlerMove(gs *gamelogic.GameState) func(gamelogic.ArmyMove) {
+	return func(armyMove gamelogic.ArmyMove) {
+		defer fmt.Print("> ")
+		gs.HandleMove(armyMove)
+	}
+}
+
 func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) {
-	defer fmt.Print("> ")
-	return gs.HandlePause
+	return func(playingState routing.PlayingState) {
+		defer fmt.Print("> ")
+		gs.HandlePause(playingState)
+	}
 }
