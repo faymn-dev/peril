@@ -40,13 +40,18 @@ func main() {
 		log.Fatal("Failed to initialize AMQP channel.")
 	}
 
-	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient, handlerPause(gameState))
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilDirect, "pause."+username, routing.PauseKey, pubsub.QueueTransient, handlePause(gameState))
 	if err != nil {
 		log.Fatalf("Failed to declare and bind pause queue: %v.", err)
 	}
 
 	armyMovesQueueName := routing.ArmyMovesPrefix + "." + username
-	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, armyMovesQueueName, routing.ArmyMovesPrefix+".*", pubsub.QueueTransient, handlerMove(gameState))
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, armyMovesQueueName, routing.ArmyMovesPrefix+".*", pubsub.QueueTransient, handleMove(gameState, channel))
+	if err != nil {
+		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
+	}
+
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, routing.WarRecognitionsPrefix+".*", pubsub.QueueDurable, handleWar())
 	if err != nil {
 		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
 	}
@@ -89,18 +94,43 @@ outer:
 	log.Println("Closing connection.")
 }
 
-func handlerMove(gs *gamelogic.GameState) func(gamelogic.ArmyMove) pubsub.Acktype {
-	return func(armyMove gamelogic.ArmyMove) pubsub.Acktype {
+func handleMove(gs *gamelogic.GameState, channel *amqp.Channel) func(gamelogic.ArmyMove) pubsub.Acktype {
+	return func(move gamelogic.ArmyMove) pubsub.Acktype {
 		defer fmt.Print("> ")
-		outcome := gs.HandleMove(armyMove)
-		if outcome == gamelogic.MoveOutComeSafe || outcome == gamelogic.MoveOutcomeMakeWar {
+		outcome := gs.HandleMove(move)
+		switch outcome {
+		case gamelogic.MoveOutComeSafe:
+			return pubsub.Ack
+		case gamelogic.MoveOutcomeMakeWar:
+			err := pubsub.PublishJSON(channel, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix+"."+gs.GetUsername(), gamelogic.RecognitionOfWar{
+				Attacker: move.Player,
+				Defender: gs.GetPlayerSnap(),
+			})
+			if err != nil {
+				return pubsub.NackRequeue
+			}
 			return pubsub.Ack
 		}
+
 		return pubsub.NackDiscard
 	}
 }
 
-func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) pubsub.Acktype {
+func handleWar() func(gamelogic.WarOutcome) pubsub.Acktype {
+	return func(outcome gamelogic.WarOutcome) pubsub.Acktype {
+		defer fmt.Print("> ")
+		switch outcome {
+		case gamelogic.WarOutcomeNotInvolved:
+			return pubsub.NackRequeue
+		case gamelogic.WarOutcomeOpponentWon, gamelogic.WarOutcomeYouWon, gamelogic.WarOutcomeDraw:
+			return pubsub.Ack
+		}
+
+		return pubsub.NackDiscard
+	}
+}
+
+func handlePause(gs *gamelogic.GameState) func(routing.PlayingState) pubsub.Acktype {
 	return func(playingState routing.PlayingState) pubsub.Acktype {
 		defer fmt.Print("> ")
 		gs.HandlePause(playingState)
