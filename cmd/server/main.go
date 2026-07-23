@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -30,9 +31,9 @@ func main() {
 		log.Fatal("Failed to initialize AMQP channel.")
 	}
 
-	_, _, err = pubsub.DeclareAndBind(connection, routing.ExchangePerilTopic, routing.GameLogSlug, routing.GameLogSlug+".*", pubsub.QueueDurable)
+	err = pubsub.SubscribeGob(connection, routing.ExchangePerilTopic, routing.GameLogSlug, routing.GameLogSlug+".*", pubsub.QueueDurable, handleLogs())
 	if err != nil {
-		log.Fatalf("Failed to declare and bind queue: %v.", err)
+		log.Fatalf("Failed to subscribe to %s queue: %v.", routing.GameLogSlug, err)
 	}
 
 	gamelogic.PrintServerHelp()
@@ -71,4 +72,15 @@ outer:
 
 	<-ctx.Done()
 	log.Println("Closing connection.")
+}
+
+func handleLogs() func(routing.GameLog) pubsub.Acktype {
+	return func(gameLog routing.GameLog) pubsub.Acktype {
+		defer fmt.Println("> ")
+		err := gamelogic.WriteLog(gameLog)
+		if err != nil {
+			return pubsub.NackDiscard
+		}
+		return pubsub.Ack
+	}
 }

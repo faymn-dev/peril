@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/faymn-dev/learn-pubsub/internal/gamelogic"
 	"github.com/faymn-dev/learn-pubsub/internal/pubsub"
@@ -51,7 +52,7 @@ func main() {
 		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
 	}
 
-	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, routing.WarRecognitionsPrefix+".*", pubsub.QueueDurable, handleWar(gameState))
+	err = pubsub.SubscribeJSON(connection, routing.ExchangePerilTopic, routing.WarRecognitionsPrefix, routing.WarRecognitionsPrefix+".*", pubsub.QueueDurable, handleWar(gameState, channel))
 	if err != nil {
 		log.Fatalf("Failed to declare and bind army_moves queue: %v.", err)
 	}
@@ -116,14 +117,27 @@ func handleMove(gs *gamelogic.GameState, channel *amqp.Channel) func(gamelogic.A
 	}
 }
 
-func handleWar(gs *gamelogic.GameState) func(gamelogic.RecognitionOfWar) pubsub.Acktype {
+func handleWar(gs *gamelogic.GameState, channel *amqp.Channel) func(gamelogic.RecognitionOfWar) pubsub.Acktype {
 	return func(w gamelogic.RecognitionOfWar) pubsub.Acktype {
 		defer fmt.Print("> ")
-		outcome, _, _ := gs.HandleWar(w)
+		outcome, winner, loser := gs.HandleWar(w)
 		switch outcome {
 		case gamelogic.WarOutcomeNotInvolved:
 			return pubsub.NackRequeue
 		case gamelogic.WarOutcomeOpponentWon, gamelogic.WarOutcomeYouWon, gamelogic.WarOutcomeDraw:
+			gameLog := routing.GameLog{
+				CurrentTime: time.Now(),
+				Message:     fmt.Sprintf("%s won a war against %s\n", winner, loser),
+				Username:    gs.GetUsername(),
+			}
+			if outcome == gamelogic.WarOutcomeDraw {
+				gameLog.Message = fmt.Sprintf("A war between %s and %s resulted in a draw\n", winner, loser)
+			}
+
+			err := pubsub.PublishGob(channel, routing.ExchangePerilTopic, routing.GameLogSlug+"."+w.Attacker.Username, gameLog)
+			if err != nil {
+				return pubsub.NackRequeue
+			}
 			return pubsub.Ack
 		}
 
