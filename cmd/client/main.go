@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -82,7 +83,24 @@ outer:
 		case "help":
 			gamelogic.PrintClientHelp()
 		case "spam":
-			fmt.Println("Spamming not allowed yet!")
+			if len(words) < 2 {
+				fmt.Printf("spam requires a number argument, like spam 10\n")
+				continue
+			}
+
+			n, err := strconv.Atoi(words[1])
+			if err != nil {
+				fmt.Printf("spam requires a valid number argument, like spam 10\n")
+				continue
+			}
+
+			for range n {
+				pubsub.PublishGob(channel, routing.ExchangePerilTopic, routing.GameLogSlug+"."+gameState.GetUsername(), routing.GameLog{
+					CurrentTime: time.Now(),
+					Message:     gamelogic.GetMaliciousLog(),
+					Username:    gameState.GetUsername(),
+				})
+			}
 		case "quit":
 			gamelogic.PrintQuit()
 			break outer
